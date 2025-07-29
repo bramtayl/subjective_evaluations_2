@@ -13,14 +13,14 @@ def strongly_prefers (x₂ x₁) :=
 
 def strong_pareto :=
   ∀ x₁ x₂,
-    ∀ subject_wealth, strongly_prefers (subjective_evaluations subject_wealth)
+    ∀ xₛ, strongly_prefers (subjective_evaluations xₛ)
       x₂ x₁ ∧
-    (∃ subject_wealth, weakly_prefers (subjective_evaluations subject_wealth)
+    (∃ xₛ, weakly_prefers (subjective_evaluations xₛ)
       x₂ x₁) →
     strongly_prefers social_evaluation x₂ x₁
 def pareto_indifference :=
   ∀ x₁ x₂,
-    ∀ subject_wealth, indifferent (subjective_evaluations subject_wealth)
+    ∀ xₛ, indifferent (subjective_evaluations xₛ)
       x₁ x₂ →
     indifferent social_evaluation x₁ x₂
 
