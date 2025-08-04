@@ -24,4 +24,4 @@ def pareto_indifference :=
       x₁ x₂ →
     indifferent social_evaluation x₁ x₂
 
-def reflexive_method (wealth) := subjective_evaluations wealth wealth
+def self_determination (wealth) := subjective_evaluations wealth wealth
