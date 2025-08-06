@@ -1,72 +1,45 @@
-import Mathlib.Analysis.Calculus.Deriv.Basic
-import Mathlib.Analysis.Calculus.Deriv.Add
-import Mathlib.Analysis.Calculus.Deriv.Mul
+import Mathlib.Algebra.MvPolynomial.Basic
+import Mathlib.Algebra.MvPolynomial.Eval
+import Mathlib.Algebra.MvPolynomial.PDeriv
 import Mathlib.Data.Real.Basic
 import Mathlib.Data.Real.Sign
 import Mathlib.Tactic
 
+open MvPolynomial
+
+def eval_2 (f : MvPolynomial (Fin 2) ℝ) (a b : ℝ) := eval ([a, b][·]!) f
+
 def indifferent (u : ℝ → ℝ) (x₁ x₂) := u x₂ - u x₁ = 0
 def strongly_prefers (u : ℝ → ℝ) (x₂ x₁) := 0 < u x₂ - u x₁
 
-def pareto (uₛ : ℝ → ℝ → ℝ) u := (∀ x₁ x₂ : ℝ,
-  ((∀ xₛ : ℝ, strongly_prefers (uₛ xₛ) x₂ x₁) →
+def pareto (uₛ : ℝ → ℝ → ℝ) u := (∀ x₁ x₂,
+  ((∀ xₛ, strongly_prefers (uₛ xₛ) x₂ x₁) →
     strongly_prefers u x₂ x₁) ∧
   ((∀ xₛ, indifferent (uₛ xₛ) x₁ x₂) → indifferent u x₁ x₂))
 
-def self_determination (uₛ : ℝ → ℝ → ℝ) x := uₛ x x
+def self_determination (uₛ : MvPolynomial (Fin 2) ℝ) x := eval_2 uₛ x x
 
-def interaction (z a b aₛ bₛ c xₛ x : ℝ) := z * x * xₛ + a * x^2 + b * x + aₛ * xₛ^2 + bₛ * xₛ + c
+noncomputable def interaction (z a b aₛ bₛ c : ℝ) : MvPolynomial (Fin 2) ℝ :=
+  z • X 1 * X 0 + a • X 1 ^ 2 + b • X 1 + aₛ • X 0 ^ 2 + bₛ • X 0 + c • 1
 
-theorem squared_deriv (a b : ℝ) :
-  deriv (fun x ↦ x * (a + b * x)) = (2 * b * · + a) := by
-  change deriv ((·) * ((fun _ ↦ a) + (fun _ ↦ b) * (·))) = (2 * b * · + a)
-  ext
+theorem partial_x_x_s z a b aₛ bₛ c :
+  let uₛ := interaction z a b aₛ bₛ c
+  pderiv 0 (pderiv 1 uₛ) = z • 1 := by
+  simp_all [interaction]
+  conv in 2 => change C 2
   simp_all
-  ring
-
-theorem partial_x_s (z a b aₛ bₛ c x : ℝ) :
-  let f := interaction z a b aₛ bₛ c
-  deriv (f · x) = (2 * aₛ * · + bₛ + z * x) := by
-  have h xₛ: interaction z a b aₛ bₛ c xₛ x =
-    a * x^2 + b * x + c + xₛ * (bₛ + z * x + aₛ * xₛ) := by
-    rw [interaction]
-    ring
-  simp_all [squared_deriv]
-  ext
-  ring
-
-theorem partial_x (z a b aₛ bₛ c xₛ : ℝ) :
-  let f := interaction z a b aₛ bₛ c
-  deriv (f xₛ ·) = (2 * a * · + b + z * xₛ) := by
-  have h x: interaction z a b aₛ bₛ c xₛ x =
-    aₛ * xₛ * xₛ + bₛ * xₛ + c + x * (b + z * xₛ + a * x) := by
-    simp_all [interaction]
-    ring
-  simp_all [squared_deriv]
-  ext
-  ring
-
-theorem deriv_linear (a b : ℝ) : deriv (a + b * ·) = (fun _ => b) := by
-  change deriv ( (fun _ ↦ a) + (fun _ ↦ b) * (·) ) = (fun _ => b)
-  ext
-  simp_all
-
-theorem partial_x_x_s (z a b aₛ bₛ c x : ℝ) :
-  let f := interaction z a b aₛ bₛ c
-  deriv (fun xₛ => deriv (f xₛ ·) x) = (fun _ => z) := by
-  simp_all only [partial_x, deriv_linear]
 
 theorem subjective_diff z a b aₛ bₛ c xₛ x₁ x₂ :
-  let f := interaction z a b aₛ bₛ c
-  (f xₛ x₂) - (f xₛ x₁) = (x₂ - x₁) * (a * (x₁ + x₂) + b + z * xₛ) := by
-  simp_all [interaction]
+  let uₛ := eval_2 (interaction z a b aₛ bₛ c)
+  uₛ xₛ x₂ - uₛ xₛ x₁ = (x₂ - x₁) * (a * (x₁ + x₂) + b + z * xₛ) := by
+  simp_all [eval_2, interaction]
   ring
 
 theorem reflexive_diff z a b aₛ bₛ c x₁ x₂ :
-  let f := interaction z a b aₛ bₛ c
-  (self_determination f x₂) - (self_determination f x₁) =
+  let uₛ := interaction z a b aₛ bₛ c
+  self_determination uₛ x₂ - self_determination uₛ x₁ =
   (x₂ - x₁) * ((a + aₛ + z) * (x₁ + x₂) + (b + bₛ)) := by
-  simp_all [self_determination, interaction]
+  simp_all [eval_2, self_determination, interaction]
   ring
 
 theorem replace_average_and_difference (h : ℝ → ℝ → Prop) :
@@ -87,9 +60,6 @@ theorem sign_equals (a a' : ℝ) :
   rw [Real.sign, Real.sign]
   split_ifs
   all_goals {simp_all [Ne.symm, ne_of_lt, lt_asymm]}
-
-theorem reorder_mul (a b c : ℝ) : a * b * c = (b * (a * c)) := by
-  ring
 
 theorem switch_neg_neg {a b : ℝ} (h : a < 0) : 0 < a * b ↔ b < 0 := by
   constructor
@@ -123,25 +93,24 @@ theorem not_always_zero (a z : ℝ) (h : z ≠ 0) :
 
 theorem double_half (a : ℝ) : a = 2 * (a / 2) := by ring
 
-theorem diagonal_deriv (z a b aₛ bₛ c x) :
-  let f := interaction z a b aₛ bₛ c
-  deriv (f x ·) x + deriv (f · x) x =
-    2 * (a + aₛ) * x + (b + bₛ) + 2 * z * x := by
-  simp_all [partial_x, partial_x_s]
+theorem diagonal_deriv (z a b aₛ bₛ c x : ℝ) :
+  let uₛ := interaction z a b aₛ bₛ c
+  eval_2 (pderiv 0 uₛ + pderiv 1 uₛ) x x =
+    (a + aₛ) * (2 * x) + (b + bₛ) + 2 * z * x := by
+  simp_all [eval_2, interaction]
   ring
 
 theorem interaction_conditions (z a b aₛ bₛ c : ℝ) :
-  let f := interaction z a b aₛ bₛ c
-  pareto f (self_determination f) ↔
+  let uₛ := interaction z a b aₛ bₛ c
+  pareto (eval_2 uₛ) (self_determination uₛ) ↔
   ∀x,
-    deriv (fun xₛ => deriv (f xₛ ·) x) x ≠ 0 ∨
-    (deriv (f x ·) x).sign =
-    (deriv (f x ·) x + deriv (f · x) x).sign := by
+    eval_2 (pderiv 0 (pderiv 1 uₛ)) x x ≠ 0 ∨
+    (eval_2 (pderiv 1 uₛ) x x).sign = (eval_2 (pderiv 0 uₛ + pderiv 1 uₛ) x x).sign := by
   simp_all [partial_x_x_s, diagonal_deriv,
     pareto,
     strongly_prefers, indifferent,
     subjective_diff, reflexive_diff]
-  simp_all [partial_x]
+  simp_all [eval_2, interaction]
   set a' := a + aₛ
   set b' := b + bₛ
   conv in ∀ (x₁ x₂ : ℝ), _ =>
@@ -152,7 +121,7 @@ theorem interaction_conditions (z a b aₛ bₛ c : ℝ) :
     ((∀xₛ, dx = 0 ∨ a * (2 * x) + b + z * xₛ = 0) → dx = 0 ∨ (a' + z) * (2 * x) + b' = 0)
   ]
   by_cases is_z_0 : z = 0
-  · simp_all [remove_dx, sign_equals, reorder_mul]
+  · simp_all [remove_dx, sign_equals]
   · simp_all
     intro x dx
     by_cases dx_0 : dx = 0
